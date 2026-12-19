@@ -8,9 +8,8 @@
 
 A 100% free, local-first, open-source **Android Auto WebView browser & offline video hub** built with Kotlin, Jetpack Compose, and Material 3 — with **no subscriptions, no accounts, and zero telemetry**. 
 
-[![Download APP](https://img.shields.io/badge/Download-APK%20v1.0.0-brightgreen?style=for-the-badge&logo=android)](https://github.com/iam-arunfiddler/open-dash/releases/download/v2.0.5/open-dash.apk)
+[![Download APP](https://img.shields.io/badge/Download-APP%20Latest-brightgreen?style=for-the-badge&logo=android)](https://github.com/iam-arunfiddler/open-dash/releases/download/v2.0.5/open-dash.apk)
 
-[![Get it with Obtainium](https://img.shields.io/badge/Get%20it%20with-Obtainium-6750A4?style=for-the-badge)](https://github.com/ImranR98/Obtainium)
 To automatically download and update to the latest release, add this repository to [Obtainium](https://apps.obtainium.imranr.dev/).
 
 
