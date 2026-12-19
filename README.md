@@ -62,7 +62,7 @@ A 100% free, local-first, open-source **Android Auto WebView browser & offline v
 
 ## Why OpenDash Browser vs. AA Browser
 
-Based on publicly documented features and source code of [`kododake/AABrowser`](https://github.com/kododake/AABrowser):
+Based on publicly documented features on [`kododake/AABrowser`](https://github.com/kododake/AABrowser):
 
 | Capability | OpenDash Browser | AA Browser |
 | :--- | :---: | :---: |
