@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.WindowManager
 import android.webkit.PermissionRequest
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,6 +14,8 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.opendash.browser.ui.BrowserViewModel
 import com.opendash.browser.ui.OpenDashScreen
 import com.opendash.browser.ui.theme.OpenDashTheme
@@ -58,7 +61,8 @@ class MainActivity : ComponentActivity() {
                 OpenDashScreen(
                     state = state,
                     viewModel = viewModel,
-                    onRequestAudioPermission = ::requestWebAudioPermission
+                    onRequestAudioPermission = ::requestWebAudioPermission,
+                    onImmersiveChanged = ::applyImmersiveMode
                 )
             }
         }
@@ -75,6 +79,19 @@ class MainActivity : ComponentActivity() {
             if (!data.isNullOrBlank() && (data.startsWith("http://") || data.startsWith("https://"))) {
                 viewModel.openNewTab(data)
             }
+        }
+    }
+
+    private fun applyImmersiveMode(enabled: Boolean) {
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (enabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            controller.show(WindowInsetsCompat.Type.systemBars())
         }
     }
 
