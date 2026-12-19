@@ -6,7 +6,7 @@
 
 **Your drive. Your browser. Zero tracking.**
 
-A 100% free, local-first, open-source **Android Auto WebView browser & offline video hub** built with Kotlin, Jetpack Compose, and Material 3 — with **no subscriptions, no accounts, and zero telemetry**. Download from here : https://github.com/iam-arunfiddler/open-dash/releases/download/v1.0.0/open-dash.apk
+A 100% free, local-first, open-source **Android Auto WebView browser & offline video hub** built with Kotlin, Jetpack Compose, and Material 3 — with **no subscriptions, no accounts, and zero telemetry**. [![Download APK](https://img.shields.io/badge/Download-APK%20v1.0.0-brightgreen?style=for-the-badge&logo=android)](https://github.com/iam-arunfiddler/open-dash/releases/download/v1.0.0/open-dash.apk)
 
 [![Android](https://img.shields.io/badge/Android-15%2B_(API_35)-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://www.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.1.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
