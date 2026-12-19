@@ -1,129 +1,24 @@
 package com.opendash.browser.web
 
 /**
- * Automatically enters fullscreen (or full-viewport cinema mode when the browser
- * blocks requestFullscreen() without direct user activation) when a video starts
- * playing on YouTube, streaming sites, or standard HTML5 players.
- *
- * Exiting fullscreen sets a per-video flag so the user can browse comments or
- * related videos without being forced back into fullscreen until another video starts.
+ * Attempts to enter real native HTML5 fullscreen (triggering WebChromeClient.onShowCustomView)
+ * when a meaningful video starts playing. Never uses CSS position:fixed overrides, so
+ * desktop players like www.youtube.com never render a black box if fullscreen is blocked.
  */
 object AutoFullscreenScript {
     val SOURCE: String = """
         (function() {
-            const flag = '__opendash_auto_fs_v1__';
+            const flag = '__opendash_auto_fs_v2__';
             if (window[flag]) return;
             window[flag] = true;
 
             let dismissedForKey = null;
             let lastUrl = location.href;
-            let theaterActive = false;
-            let theaterTarget = null;
-            let savedStyle = '';
-            let lastTapAt = 0;
-
-            // Track genuine taps so requestFullscreen() works when triggered on click/play
-            document.addEventListener('pointerdown', function() {
-                lastTapAt = Date.now();
-            }, true);
+            let autoFullscreenAt = 0;
 
             function videoKey(video) {
                 return location.href + '|' + (video ? (video.currentSrc || video.src || '') : '');
             }
-
-            function ensureTheaterStyle() {
-                if (document.getElementById('__opendash_fs_style__')) return;
-                const style = document.createElement('style');
-                style.id = '__opendash_fs_style__';
-                style.textContent = [
-                    '.__opendash_theater__ {',
-                    '  position: fixed !important;',
-                    '  inset: 0 !important;',
-                    '  width: 100vw !important;',
-                    '  height: 100vh !important;',
-                    '  max-width: none !important;',
-                    '  max-height: none !important;',
-                    '  margin: 0 !important;',
-                    '  padding: 0 !important;',
-                    '  z-index: 2147483640 !important;',
-                    '  background: #000 !important;',
-                    '  object-fit: contain !important;',
-                    '}',
-                    '.__opendash_theater__ video {',
-                    '  width: 100% !important;',
-                    '  height: 100% !important;',
-                    '  max-width: none !important;',
-                    '  max-height: none !important;',
-                    '  object-fit: contain !important;',
-                    '}',
-                    'body.__opendash_no_scroll__ {',
-                    '  overflow: hidden !important;',
-                    '}'
-                ].join('\n');
-                (document.head || document.documentElement).appendChild(style);
-            }
-
-            function pickContainer(video) {
-                const host = location.hostname || '';
-                if (host.includes('youtube.com')) {
-                    return document.querySelector('#player-container-id')
-                        || document.querySelector('#movie_player')
-                        || document.querySelector('.html5-video-player')
-                        || video;
-                }
-                return video;
-            }
-
-            function enterTheater(video) {
-                if (theaterActive || document.fullscreenElement || document.webkitFullscreenElement) return;
-                ensureTheaterStyle();
-                const target = pickContainer(video);
-                if (!target) return;
-                theaterTarget = target;
-                savedStyle = target.getAttribute('style') || '';
-                target.classList.add('__opendash_theater__');
-                document.body && document.body.classList.add('__opendash_no_scroll__');
-                theaterActive = true;
-                try {
-                    if (window.OpenDashHost && window.OpenDashHost.onCinemaModeChanged) {
-                        window.OpenDashHost.onCinemaModeChanged(true);
-                    }
-                } catch (_) {}
-            }
-
-            function exitTheater(markDismissed) {
-                if (markDismissed) {
-                    const v = document.querySelector('video');
-                    dismissedForKey = videoKey(v);
-                }
-                if (theaterTarget) {
-                    theaterTarget.classList.remove('__opendash_theater__');
-                    if (savedStyle) {
-                        theaterTarget.setAttribute('style', savedStyle);
-                    }
-                    theaterTarget = null;
-                }
-                document.body && document.body.classList.remove('__opendash_no_scroll__');
-                if (theaterActive) {
-                    theaterActive = false;
-                    try {
-                        if (window.OpenDashHost && window.OpenDashHost.onCinemaModeChanged) {
-                            window.OpenDashHost.onCinemaModeChanged(false);
-                        }
-                    } catch (_) {}
-                }
-            }
-
-            window.__opendashExitFullscreen = function() {
-                exitTheater(true);
-                try {
-                    if (document.fullscreenElement && document.exitFullscreen) {
-                        document.exitFullscreen().catch(function() {});
-                    } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
-                        document.webkitExitFullscreen();
-                    }
-                } catch (_) {}
-            };
 
             function isWatchContext() {
                 const host = location.hostname || '';
@@ -136,7 +31,7 @@ object AutoFullscreenScript {
 
             function isMeaningfulVideo(video) {
                 if (!video) return false;
-                if (video.muted && (video.loop || !video.controls)) return false; // skip ambient/preview loops
+                if (video.muted && (video.loop || !video.controls)) return false;
                 const rect = video.getBoundingClientRect ? video.getBoundingClientRect() : null;
                 if (rect && rect.width > 0 && rect.height > 0 && (rect.width < 120 || rect.height < 80)) {
                     return false;
@@ -144,73 +39,66 @@ object AutoFullscreenScript {
                 return true;
             }
 
-            function tryEnterFullscreen(video) {
+            function tryNativeFullscreen(video) {
                 if (!isWatchContext() || !isMeaningfulVideo(video)) return;
-                if (document.fullscreenElement || document.webkitFullscreenElement || theaterActive) return;
+                if (document.fullscreenElement || document.webkitFullscreenElement) return;
                 const key = videoKey(video);
                 if (dismissedForKey === key) return;
 
                 const host = location.hostname || '';
-                // If user just tapped, try native browser fullscreen first (gives full OS player chrome)
-                const recentGesture = (Date.now() - lastTapAt) < 4000;
-                if (recentGesture) {
-                    if (host.includes('youtube.com')) {
-                        const fsBtn = document.querySelector('.fullscreen-icon, .ytp-fullscreen-button, button[aria-label*="full screen" i], button[aria-label*="fullscreen" i]');
-                        if (fsBtn && typeof fsBtn.click === 'function') {
-                            try {
-                                fsBtn.click();
-                                setTimeout(function() {
-                                    if (!document.fullscreenElement && !document.webkitFullscreenElement && !video.paused) {
-                                        enterTheater(video);
-                                    }
-                                }, 350);
-                                return;
-                            } catch (_) {}
-                        }
-                    }
-
-                    const container = pickContainer(video);
-                    const req = (container && (container.requestFullscreen || container.webkitRequestFullscreen))
-                        || video.requestFullscreen
-                        || video.webkitRequestFullscreen;
-                    if (typeof req === 'function') {
+                const isYouTube = host.includes('youtube.com');
+                if (isYouTube) {
+                    const fsBtn = document.querySelector(
+                        '.ytp-fullscreen-button, .fullscreen-icon, button[aria-label*="Enter full screen" i], button[aria-label*="full screen" i]'
+                    );
+                    if (fsBtn && typeof fsBtn.click === 'function') {
                         try {
-                            const p = req.call(container || video);
-                            if (p && typeof p.catch === 'function') {
-                                p.catch(function() { enterTheater(video); });
-                                return;
-                            }
-                            setTimeout(function() {
-                                if (!document.fullscreenElement && !document.webkitFullscreenElement && !video.paused) {
-                                    enterTheater(video);
-                                }
-                            }, 250);
+                            autoFullscreenAt = Date.now();
+                            fsBtn.click();
                             return;
                         } catch (_) {}
                     }
+
+                    // On Desktop YouTube, #movie_player preserves YouTube controls;
+                    // on m.youtube.com, never call requestFullscreen() on #player-container-id / <video>
+                    // as that freezes playback on the default poster without controls.
+                    const moviePlayer = document.querySelector('#movie_player');
+                    if (moviePlayer) {
+                        const req = moviePlayer.requestFullscreen || moviePlayer.webkitRequestFullscreen;
+                        if (typeof req === 'function') {
+                            try {
+                                autoFullscreenAt = Date.now();
+                                const res = req.call(moviePlayer);
+                                if (res && typeof res.catch === 'function') res.catch(function() {});
+                            } catch (_) {}
+                        }
+                    }
+                    return;
                 }
 
-                // Fallback when SPA navigation / autoplay lacks fresh user activation
-                enterTheater(video);
+                const container = (video.closest && video.closest('[class*="player" i], [id*="player" i]')) || video;
+                const req = container.requestFullscreen || container.webkitRequestFullscreen;
+                if (typeof req === 'function') {
+                    try {
+                        autoFullscreenAt = Date.now();
+                        const res = req.call(container);
+                        if (res && typeof res.catch === 'function') {
+                            res.catch(function() {});
+                        }
+                    } catch (_) {}
+                }
             }
 
             function scheduleCheck(video) {
                 setTimeout(function() {
-                    if (video && !video.paused) tryEnterFullscreen(video);
-                }, 140);
+                    if (video && !video.paused) tryNativeFullscreen(video);
+                }, 250);
                 setTimeout(function() {
-                    if (video && !video.paused && !document.fullscreenElement && !document.webkitFullscreenElement && !theaterActive) {
-                        tryEnterFullscreen(video);
+                    if (video && !video.paused && !document.fullscreenElement && !document.webkitFullscreenElement) {
+                        tryNativeFullscreen(video);
                     }
-                }, 500);
+                }, 750);
             }
-
-            document.addEventListener('play', function(e) {
-                const video = e.target;
-                if (video && video.tagName === 'VIDEO') {
-                    scheduleCheck(video);
-                }
-            }, true);
 
             document.addEventListener('playing', function(e) {
                 const video = e.target;
@@ -219,38 +107,47 @@ object AutoFullscreenScript {
                 }
             }, true);
 
-            document.addEventListener('yt-navigate-finish', function() {
-                dismissedForKey = null;
-                setTimeout(function() {
-                    const v = document.querySelector('video');
-                    if (v && !v.paused) tryEnterFullscreen(v);
-                }, 350);
-            }, true);
+            function ensurePlayingAfterAutoFs() {
+                if ((Date.now() - autoFullscreenAt) > 2500) return;
+                [120, 420].forEach(function(delay) {
+                    setTimeout(function() {
+                        if (!document.fullscreenElement && !document.webkitFullscreenElement) return;
+                        const v = document.querySelector('video');
+                        if (v && v.paused && !v.ended) {
+                            try {
+                                const p = v.play();
+                                if (p && typeof p.catch === 'function') p.catch(function() {});
+                            } catch (_) {}
+                        }
+                    }, delay);
+                });
+            }
 
-            // Detect user exiting native fullscreen -> don't force back in on same video
             function onFsChange() {
                 if (!document.fullscreenElement && !document.webkitFullscreenElement) {
                     const v = document.querySelector('video');
                     dismissedForKey = videoKey(v);
                 } else {
-                    exitTheater(false);
+                    ensurePlayingAfterAutoFs();
                 }
             }
             document.addEventListener('fullscreenchange', onFsChange, true);
             document.addEventListener('webkitfullscreenchange', onFsChange, true);
 
-            // Reset dismissal when navigating to a new video URL (SPA-safe)
+            document.addEventListener('yt-navigate-finish', function() {
+                dismissedForKey = null;
+                setTimeout(function() {
+                    const v = document.querySelector('video');
+                    if (v && !v.paused) tryNativeFullscreen(v);
+                }, 350);
+            }, true);
+
             setInterval(function() {
                 if (location.href !== lastUrl) {
                     lastUrl = location.href;
                     dismissedForKey = null;
-                    if (theaterActive && !isWatchContext()) {
-                        exitTheater(false);
-                    }
                 }
             }, 600);
         })();
     """.trimIndent()
-
-    const val EXIT_JS = "if (window.__opendashExitFullscreen) { window.__opendashExitFullscreen(); }"
 }

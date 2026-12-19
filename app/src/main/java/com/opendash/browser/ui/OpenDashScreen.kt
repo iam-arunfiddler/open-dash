@@ -93,7 +93,6 @@ fun OpenDashScreen(
     var fullscreenView by remember { mutableStateOf<View?>(null) }
     var fullscreenCallback by remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
     var chromeHidden by remember { mutableStateOf(false) }
-    var cinemaModeActive by remember { mutableStateOf(false) }
     var pendingSslDialog by remember { mutableStateOf<Pair<SslError, SslErrorHandler>?>(null) }
 
     LaunchedEffect(state.toastMessage) {
@@ -103,7 +102,7 @@ fun OpenDashScreen(
         }
     }
 
-    val isImmersive = fullscreenView != null || cinemaModeActive || chromeHidden || state.activeVideo != null
+    val isImmersive = fullscreenView != null || chromeHidden || state.activeVideo != null
 
     LaunchedEffect(isImmersive) {
         onImmersiveChanged(isImmersive)
@@ -111,7 +110,6 @@ fun OpenDashScreen(
 
     LaunchedEffect(isOnStartPage, state.showLocalVideos) {
         if (isOnStartPage || state.showLocalVideos) {
-            cinemaModeActive = false
             chromeHidden = false
         }
     }
@@ -143,11 +141,6 @@ fun OpenDashScreen(
                 fullscreenCallback?.onCustomViewHidden()
                 fullscreenView = null
                 fullscreenCallback = null
-            }
-            cinemaModeActive -> {
-                activeTab?.let { WebViewFactory.exitCinemaMode(viewModel.peekWebView(it.id)) }
-                cinemaModeActive = false
-                chromeHidden = false
             }
             state.showLocalVideos -> viewModel.closeLocalVideos()
             chromeHidden -> chromeHidden = false
@@ -254,10 +247,6 @@ fun OpenDashScreen(
                                                     fullscreenView = null
                                                     fullscreenCallback = null
                                                 },
-                                                onCinemaModeChange = { active ->
-                                                    cinemaModeActive = active
-                                                    chromeHidden = active
-                                                },
                                                 onOpenNewWindow = { url -> viewModel.openNewTab(url) },
                                                 onAudioPermissionRequest = onRequestAudioPermission,
                                                 onSslErrorWarning = { error, handler ->
@@ -300,10 +289,6 @@ fun OpenDashScreen(
                                 .padding(12.dp)
                         ) {
                             IconButton(onClick = {
-                                if (cinemaModeActive) {
-                                    activeTab?.let { WebViewFactory.exitCinemaMode(viewModel.peekWebView(it.id)) }
-                                    cinemaModeActive = false
-                                }
                                 chromeHidden = false
                             }) {
                                 Icon(Icons.Rounded.FullscreenExit, contentDescription = "Exit fullscreen")

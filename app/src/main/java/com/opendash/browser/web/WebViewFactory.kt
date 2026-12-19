@@ -9,7 +9,6 @@ import android.os.Message
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
-import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
@@ -33,7 +32,6 @@ data class WebCallbacks(
     val onFavicon: (url: String, bitmap: Bitmap) -> Unit = { _, _ -> },
     val onEnterFullscreen: (View, WebChromeClient.CustomViewCallback) -> Unit = { _, _ -> },
     val onExitFullscreen: () -> Unit = {},
-    val onCinemaModeChange: (Boolean) -> Unit = {},
     val onOpenNewWindow: (String) -> Unit = {},
     val onAudioPermissionRequest: (PermissionRequest) -> Unit = { it.deny() },
     val onSslErrorWarning: (SslError, SslErrorHandler) -> Unit = { _, handler -> handler.cancel() }
@@ -82,16 +80,6 @@ object WebViewFactory {
             applyWidevineL3Script(this, widevineL3Enabled)
             applyAutoFullscreenScript(this, autoFullscreenVideos)
             applyWebAudioEq(this, eqSettings)
-
-            addJavascriptInterface(
-                object {
-                    @JavascriptInterface
-                    fun onCinemaModeChanged(active: Boolean) {
-                        post { callbacks.onCinemaModeChange(active) }
-                    }
-                },
-                "OpenDashHost"
-            )
 
             val webView = this
             CookieManager.getInstance().apply {
@@ -151,6 +139,10 @@ object WebViewFactory {
                         FaviconCache.save(context, pageUrl, icon)
                         callbacks.onFavicon(pageUrl, icon)
                     }
+                }
+
+                override fun getDefaultVideoPoster(): Bitmap {
+                    return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
                 }
 
                 override fun onShowCustomView(view: View?, callback: CustomViewCallback?) {
@@ -259,10 +251,6 @@ object WebViewFactory {
             existing.remove()
             webView.setTag(R.id.webview_auto_fs_script_tag, null)
         }
-    }
-
-    fun exitCinemaMode(webView: WebView?) {
-        webView?.evaluateJavascript(AutoFullscreenScript.EXIT_JS, null)
     }
 
     fun applyWebAudioEq(webView: WebView, eqSettings: EqSettings) {

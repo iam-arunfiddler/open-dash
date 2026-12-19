@@ -17,8 +17,8 @@ android {
         applicationId = "com.opendash.browser"
         minSdk = 35
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0.1"
+        versionCode = 6
+        versionName = "2.0.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
