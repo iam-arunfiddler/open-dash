@@ -76,7 +76,8 @@ import com.opendash.browser.web.WebViewFactory
 fun OpenDashScreen(
     state: BrowserUiState,
     viewModel: BrowserViewModel,
-    onRequestAudioPermission: (PermissionRequest) -> Unit
+    onRequestAudioPermission: (PermissionRequest) -> Unit,
+    onImmersiveChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -100,6 +101,12 @@ fun OpenDashScreen(
             snackbarHostState.showSnackbar(msg)
             viewModel.consumeToast()
         }
+    }
+
+    val isImmersive = fullscreenView != null || cinemaModeActive || chromeHidden || state.activeVideo != null
+
+    LaunchedEffect(isImmersive) {
+        onImmersiveChanged(isImmersive)
     }
 
     LaunchedEffect(isOnStartPage, state.showLocalVideos) {
@@ -178,12 +185,14 @@ fun OpenDashScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = MaterialTheme.colorScheme.background
+        containerColor = if (isImmersive) Color.Black else MaterialTheme.colorScheme.background
     ) { padding ->
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
+            modifier = if (isImmersive) {
+                Modifier.fillMaxSize().background(Color.Black)
+            } else {
+                Modifier.fillMaxSize().padding(padding)
+            }
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 if (state.settings.barPosition == QuickActionPosition.TOP) {
