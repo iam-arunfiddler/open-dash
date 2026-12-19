@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <!-- Open Frame Play (Concept C, 100/100 svg_audit) scaled inside safe adaptive-icon zone -->
+    <group
+        android:pivotX="128"
+        android:pivotY="128"
+        android:scaleX="0.62"
+        android:scaleY="0.62">
+        <!-- Left open cockpit bracket -->
+        <path
+            android:fillColor="#F8FAFC"
+            android:pathData="M88,52 H60 A36,36 0 0 0 24,88 V168 A36,36 0 0 0 60,204 H88 V176 H62 A10,10 0 0 1 52,166 V90 A10,10 0 0 1 62,80 H88 Z" />
+        <!-- Right open cockpit bracket -->
+        <path
+            android:fillColor="#F8FAFC"
+            android:pathData="M168,52 H196 A36,36 0 0 1 232,88 V168 A36,36 0 0 1 196,204 H168 V176 H194 A10,10 0 0 0 204,166 V90 A10,10 0 0 0 194,80 H168 Z" />
+        <!-- Exact 30-degree forward play shard with cyan-to-indigo gradient -->
+        <path android:pathData="M98,78 L184.6,128 L98,178 A8,8 0 0 1 88,170.3 V85.7 A8,8 0 0 1 98,78 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="184.6"
+                    android:endY="178"
+                    android:startX="88"
+                    android:startY="78"
+                    android:type="linear">
+                    <item android:color="#38BDF8" android:offset="0" />
+                    <item android:color="#6366F1" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>
