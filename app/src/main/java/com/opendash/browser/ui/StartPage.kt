@@ -121,7 +121,6 @@ fun StartPage(
     onUpdateQuickLink: (QuickLinkEntity) -> Unit,
     onDeleteQuickLink: (QuickLinkEntity) -> Unit,
     onMoveQuickLink: (from: Int, to: Int) -> Unit,
-    onOpenSetupGuide: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var query by remember { mutableStateOf("") }
@@ -254,9 +253,6 @@ fun StartPage(
                     GlassIconPill(onClick = onOpenLibrary) {
                         Icon(Icons.AutoMirrored.Rounded.LibraryBooks, contentDescription = "Bookmarks & History", modifier = Modifier.size(20.dp))
                     }
-                    GlassIconPill(onClick = onOpenSetupGuide) {
-                        Icon(Icons.Rounded.Tune, contentDescription = "Android Auto Setup Guide", modifier = Modifier.size(20.dp))
-                    }
                     GlassIconPill(onClick = onOpenSettings) {
                         Icon(Icons.Rounded.Settings, contentDescription = "Settings", modifier = Modifier.size(20.dp))
                     }
@@ -304,10 +300,10 @@ fun StartPage(
 
             Spacer(Modifier.height(18.dp))
 
-            // Balanced widescreen 4x2 Bento Media Grid
+            // Adaptive Bento Media Grid (responds to Display Scale)
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val columns = if (maxWidth >= 600.dp) 4 else 2
-                val cardHeight = if (maxHeight >= 300.dp) 156.dp else 132.dp
+                val columns = (maxWidth / 175.dp).toInt().coerceIn(2, 6)
+                val cardHeight = (maxHeight * 0.44f).coerceIn(112.dp, 172.dp)
 
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),

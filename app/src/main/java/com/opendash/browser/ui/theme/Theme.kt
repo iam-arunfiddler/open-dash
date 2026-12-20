@@ -85,31 +85,11 @@ fun OpenDashTheme(
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
-    var currentHour by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) }
-
-    LaunchedEffect(themeMode) {
-        if (themeMode == ThemeMode.AUTO_CLOCK) {
-            while (true) {
-                currentHour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-                delay(30_000L)
-            }
-        }
-    }
 
     val colors = when (themeMode) {
         ThemeMode.LIGHT -> LightColors
-        ThemeMode.DARK -> DarkColors
         ThemeMode.AMOLED -> AmoledColors
-        ThemeMode.SYSTEM -> if (systemDark) DarkColors else LightColors
-        ThemeMode.AUTO_CLOCK -> {
-            if (ClockThemeSchedule.isDaytime(currentHour, dayStartHour, nightStartHour)) {
-                LightColors
-            } else if (nightThemeIsAmoled) {
-                AmoledColors
-            } else {
-                DarkColors
-            }
-        }
+        ThemeMode.SYSTEM -> if (systemDark) AmoledColors else LightColors
     }
 
     MaterialTheme(

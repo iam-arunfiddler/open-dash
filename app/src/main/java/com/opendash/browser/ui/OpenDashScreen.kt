@@ -1,5 +1,8 @@
 package com.opendash.browser.ui
 
+import android.app.UiModeManager
+import android.content.Context
+import android.content.res.Configuration
 import android.net.http.SslError
 import android.view.View
 import android.view.ViewGroup
@@ -54,6 +57,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,7 +67,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.opendash.browser.model.QuickActionPosition
@@ -95,6 +101,17 @@ fun OpenDashScreen(
     var chromeHidden by remember { mutableStateOf(false) }
     var pendingSslDialog by remember { mutableStateOf<Pair<SslError, SslErrorHandler>?>(null) }
 
+    val isCarMode = remember(context) {
+        val uiMode = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+        uiMode?.currentModeType == Configuration.UI_MODE_TYPE_CAR
+    }
+
+    LaunchedEffect(state.isReady) {
+        if (state.isReady && !state.settings.setupGuideCompleted && !isCarMode) {
+            viewModel.setShowSetupGuide(true)
+        }
+    }
+
     LaunchedEffect(state.toastMessage) {
         state.toastMessage?.let { msg ->
             snackbarHostState.showSnackbar(msg)
@@ -102,7 +119,7 @@ fun OpenDashScreen(
         }
     }
 
-    val isImmersive = fullscreenView != null || chromeHidden || state.activeVideo != null
+    val isImmersive = fullscreenView != null || chromeHidden || state.activeVideo != null || state.showLocalVideos
 
     LaunchedEffect(isImmersive) {
         onImmersiveChanged(isImmersive)
@@ -176,6 +193,13 @@ fun OpenDashScreen(
         }
     }
 
+    val baseDensity = LocalDensity.current
+    val appScale = state.settings.uiScalePercent.coerceIn(75, 160) / 100f
+    val scaledDensity = remember(baseDensity, appScale) {
+        Density(density = baseDensity.density * appScale, fontScale = baseDensity.fontScale)
+    }
+
+    CompositionLocalProvider(LocalDensity provides scaledDensity) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = if (isImmersive) Color.Black else MaterialTheme.colorScheme.background
@@ -203,7 +227,8 @@ fun OpenDashScreen(
                             LocalVideosScreen(
                                 progressMap = state.videoProgressMap,
                                 onBack = viewModel::closeLocalVideos,
-                                onPlayVideo = viewModel::playLocalVideo
+                                onPlayVideo = viewModel::playLocalVideo,
+                                onOpenSettings = { viewModel.setShowSettingsSheet(true) }
                             )
                         }
                         activeTab.url == START_PAGE_URL -> {
@@ -219,8 +244,7 @@ fun OpenDashScreen(
                                 onAddQuickLink = viewModel::addQuickLink,
                                 onUpdateQuickLink = viewModel::updateQuickLink,
                                 onDeleteQuickLink = viewModel::deleteQuickLink,
-                                onMoveQuickLink = viewModel::moveQuickLink,
-                                onOpenSetupGuide = { viewModel.setShowSetupGuide(true) }
+                                onMoveQuickLink = viewModel::moveQuickLink
                             )
                         }
                         else -> {
@@ -326,6 +350,7 @@ fun OpenDashScreen(
             }
         }
     }
+    }
 
     if (state.showTabsSheet) {
         TabsSheet(
@@ -363,7 +388,6 @@ fun OpenDashScreen(
             onDeleteSiteOverride = viewModel::deleteSiteOverride,
             onTogglePinToHome = viewModel::togglePinActiveToHome,
             onOpenEqualizer = { viewModel.setShowEqualizerSheet(true) },
-            onOpenSetupGuide = { viewModel.setShowSetupGuide(true) },
             onClearSiteData = viewModel::clearSiteData,
             onDismiss = { viewModel.setShowSettingsSheet(false) }
         )
@@ -373,6 +397,10 @@ fun OpenDashScreen(
         EqualizerSheet(
             eqSettings = state.settings.eqSettings,
             onUpdateEq = viewModel::updateEqSettings,
+            onBackToSettings = {
+                viewModel.setShowEqualizerSheet(false)
+                viewModel.setShowSettingsSheet(true)
+            },
             onDismiss = { viewModel.setShowEqualizerSheet(false) }
         )
     }

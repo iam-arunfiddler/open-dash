@@ -432,7 +432,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun clearSiteData() {
-        webViews.values.forEach { WebViewFactory.clearSiteData(it) }
+        WebViewFactory.clearAllSiteData(webViews.values)
         FaviconCache.clear(app)
         _uiState.update { it.copy(faviconRevision = it.faviconRevision + 1) }
         showToast("Cookies, cache & site icons cleared")
@@ -467,7 +467,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         // Apply live changes to open WebViews
         _uiState.value.tabs.forEach { tab ->
             webViews[tab.id]?.let { wv ->
-                wv.settings.textZoom = updated.uiScalePercent.coerceIn(75, 160)
+                WebViewFactory.applyPageScale(wv, updated.uiScalePercent)
                 WebViewFactory.applyUserAgent(
                     wv,
                     updated.userAgentProfile,

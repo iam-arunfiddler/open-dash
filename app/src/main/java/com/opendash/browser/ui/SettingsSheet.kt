@@ -36,7 +36,6 @@ import com.opendash.browser.data.BrowserSettings
 import com.opendash.browser.data.db.SiteOverrideEntity
 import com.opendash.browser.model.SearchEngine
 import com.opendash.browser.model.ThemeMode
-import com.opendash.browser.model.UserAgentProfile
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -51,11 +50,9 @@ fun SettingsSheet(
     onDeleteSiteOverride: (String) -> Unit,
     onTogglePinToHome: () -> Unit,
     onOpenEqualizer: () -> Unit,
-    onOpenSetupGuide: () -> Unit,
     onClearSiteData: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    var customUaDraft by remember(settings.customUserAgent) { mutableStateOf(settings.customUserAgent) }
     val currentOverride = currentHost?.let { h -> siteOverrides.firstOrNull { it.host == h } }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -93,49 +90,19 @@ fun SettingsSheet(
                 )
             }
 
-            if (settings.themeMode == ThemeMode.AUTO_CLOCK) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Day starts at ${"%02d:00".format(settings.dayStartHour)} • Night starts at ${"%02d:00".format(settings.nightStartHour)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Text("Day start hour", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Slider(
-                        value = settings.dayStartHour.toFloat(),
-                        onValueChange = { raw ->
-                            onUpdateSettings { it.copy(dayStartHour = raw.roundToInt().coerceIn(0, 23)) }
-                        },
-                        valueRange = 0f..23f,
-                        steps = 22
-                    )
-                    Text("Night start hour", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Slider(
-                        value = settings.nightStartHour.toFloat(),
-                        onValueChange = { raw ->
-                            onUpdateSettings { it.copy(nightStartHour = raw.roundToInt().coerceIn(0, 23)) }
-                        },
-                        valueRange = 0f..23f,
-                        steps = 22
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Use AMOLED Black at night", style = MaterialTheme.typography.bodyMedium)
-                        Switch(
-                            checked = settings.nightThemeIsAmoled,
-                            onCheckedChange = { checked ->
-                                onUpdateSettings { it.copy(nightThemeIsAmoled = checked) }
-                            }
-                        )
+            // UI Scale
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SectionHeader("Display Scale: ${settings.uiScalePercent}%")
+                if (settings.uiScalePercent != 100) {
+                    TextButton(onClick = { onUpdateSettings { it.copy(uiScalePercent = 100) } }) {
+                        Text("Reset 100%")
                     }
                 }
             }
-
-            // UI Scale
-            SectionHeader("Page Text Scale: ${settings.uiScalePercent}%")
             Slider(
                 value = settings.uiScalePercent.toFloat(),
                 onValueChange = { raw ->
@@ -201,31 +168,6 @@ fun SettingsSheet(
                 )
             }
 
-            SectionHeader("Browser User-Agent Profile")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                UserAgentProfile.entries.forEach { profile ->
-                    FilterChip(
-                        selected = settings.userAgentProfile == profile,
-                        onClick = { onUpdateSettings { it.copy(userAgentProfile = profile) } },
-                        label = { Text(profile.label) }
-                    )
-                }
-            }
-
-            if (settings.userAgentProfile == UserAgentProfile.CUSTOM) {
-                OutlinedTextField(
-                    value = customUaDraft,
-                    onValueChange = { customUaDraft = it },
-                    label = { Text("Custom User-Agent") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                TextButton(onClick = {
-                    onUpdateSettings { it.copy(customUserAgent = customUaDraft.trim()) }
-                }) {
-                    Text("Apply Custom User-Agent")
-                }
-            }
-
             if (!currentHost.isNullOrBlank()) {
                 HorizontalDivider()
                 SectionHeader("Site Actions for $currentHost")
@@ -275,29 +217,15 @@ fun SettingsSheet(
 
             HorizontalDivider()
 
-            SectionHeader("Android Auto & Local Data")
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            SectionHeader("Local Data")
+            OutlinedButton(
+                onClick = onClearSiteData,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error
+                ),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                OutlinedButton(
-                    onClick = {
-                        onDismiss()
-                        onOpenSetupGuide()
-                    },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("AA Setup Guide")
-                }
-                OutlinedButton(
-                    onClick = onClearSiteData,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error
-                    ),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text("Clear Site Data")
-                }
+                Text("Clear Site Data")
             }
 
             Spacer(Modifier.height(4.dp))

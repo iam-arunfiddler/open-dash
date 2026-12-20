@@ -14,6 +14,7 @@ import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.ScriptHandler
@@ -73,13 +74,14 @@ object WebViewFactory {
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                 safeBrowsingEnabled = true
                 offscreenPreRaster = true
-                textZoom = uiScalePercent.coerceIn(75, 160)
+                textZoom = 100
             }
 
             applyUserAgent(this, userAgentProfile, desktopMode, customUserAgent)
             applyWidevineL3Script(this, widevineL3Enabled)
             applyAutoFullscreenScript(this, autoFullscreenVideos)
             applyWebAudioEq(this, eqSettings)
+            applyPageScale(this, uiScalePercent)
 
             val webView = this
             CookieManager.getInstance().apply {
@@ -108,6 +110,10 @@ object WebViewFactory {
                 }
 
                 override fun onPageFinished(view: WebView, url: String?) {
+                    view.evaluateJavascript(
+                        "(function(){if(window.__opendashScalePct&&document.documentElement&&!document.fullscreenElement&&!document.webkitFullscreenElement){document.documentElement.style.zoom=window.__opendashScalePct;}})();",
+                        null
+                    )
                     if (!url.isNullOrBlank()) {
                         callbacks.onUrlChange(url)
                         callbacks.onPageVisited(view.title ?: url, url)
@@ -267,11 +273,59 @@ object WebViewFactory {
         webView.evaluateJavascript(WebAudioEqScript.buildUpdateJs(eqSettings), null)
     }
 
+    fun applyPageScale(webView: WebView, scalePercent: Int) {
+        val clamped = scalePercent.coerceIn(75, 160)
+        val zoomValue = "$clamped%"
+        val initJs = """
+            (function() {
+                window.__opendashScalePct = '$zoomValue';
+                function applyScale() {
+                    if (!document.documentElement) return;
+                    var inFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+                    document.documentElement.style.zoom = inFs ? '' : (window.__opendashScalePct || '$zoomValue');
+                }
+                applyScale();
+                if (!window.__opendashScaleHooked) {
+                    window.__opendashScaleHooked = true;
+                    document.addEventListener('DOMContentLoaded', applyScale, true);
+                    document.addEventListener('fullscreenchange', applyScale, true);
+                    document.addEventListener('webkitfullscreenchange', applyScale, true);
+                }
+            })();
+        """.trimIndent()
+
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+            val existing = webView.getTag(R.id.webview_page_scale_script_tag) as? ScriptHandler
+            existing?.remove()
+            val handler = WebViewCompat.addDocumentStartJavaScript(webView, initJs, setOf("*"))
+            webView.setTag(R.id.webview_page_scale_script_tag, handler)
+        }
+        webView.settings.textZoom = 100
+        webView.evaluateJavascript(initJs, null)
+    }
+
     fun clearSiteData(webView: WebView?) {
-        webView?.clearCache(true)
-        webView?.clearFormData()
-        webView?.clearHistory()
-        CookieManager.getInstance().removeAllCookies(null)
-        CookieManager.getInstance().flush()
+        clearAllSiteData(listOfNotNull(webView))
+    }
+
+    fun clearAllSiteData(webViews: Collection<WebView>) {
+        val cm = CookieManager.getInstance()
+        cm.removeSessionCookies(null)
+        cm.removeAllCookies { cm.flush() }
+        cm.flush()
+        WebStorage.getInstance().deleteAllData()
+        webViews.forEach { wv ->
+            wv.evaluateJavascript(
+                "try{localStorage.clear();sessionStorage.clear();}catch(_){}",
+                null
+            )
+            wv.clearCache(true)
+            wv.clearFormData()
+            wv.clearHistory()
+            val currentUrl = wv.url
+            if (!currentUrl.isNullOrBlank() && currentUrl.startsWith("http")) {
+                wv.reload()
+            }
+        }
     }
 }

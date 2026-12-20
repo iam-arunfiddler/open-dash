@@ -7,11 +7,9 @@ import java.nio.charset.StandardCharsets
 const val START_PAGE_URL = "about:opendash"
 
 enum class ThemeMode(val label: String) {
-    SYSTEM("Car / System"),
-    AUTO_CLOCK("Auto (Clock)"),
-    LIGHT("Day (Light)"),
-    DARK("Night (Dark)"),
-    AMOLED("AMOLED Black")
+    SYSTEM("Auto"),
+    LIGHT("Light"),
+    AMOLED("Dark")
 }
 
 enum class UserAgentProfile(val label: String) {

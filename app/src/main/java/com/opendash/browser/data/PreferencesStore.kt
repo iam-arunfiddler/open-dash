@@ -49,7 +49,7 @@ class PreferencesStore(context: Context) {
             .map { it.trim().toIntOrNull() ?: 0 }
         val eq = EqSettings(
             enabled = prefs.getBoolean(KEY_EQ_ENABLED, false),
-            presetName = prefs.getString(KEY_EQ_PRESET, EqPreset.FLAT.label) ?: EqPreset.FLAT.label,
+            presetName = prefs.getString(KEY_EQ_PRESET, EqPreset.CAR_BASS.label) ?: EqPreset.CAR_BASS.label,
             bandsDb = eqBands,
             bassBoostPercent = prefs.getInt(KEY_EQ_BASS, 0),
             preampDb = prefs.getInt(KEY_EQ_PREAMP, 0)

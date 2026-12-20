@@ -1,7 +1,5 @@
 package com.opendash.browser.ui
 
-import android.content.Intent
-import android.media.audiofx.AudioEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,25 +11,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.opendash.browser.audio.EqConstants
@@ -44,18 +43,10 @@ import kotlin.math.roundToInt
 fun EqualizerSheet(
     eqSettings: EqSettings,
     onUpdateEq: (EqSettings) -> Unit,
+    onBackToSettings: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
     val safe = eqSettings.normalized()
-
-    fun openSystemAudioPanel() {
-        val intent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
-            putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
-            putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MOVIE)
-        }
-        runCatching { context.startActivity(intent) }
-    }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -75,6 +66,14 @@ fun EqualizerSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    if (onBackToSettings != null) {
+                        IconButton(onClick = onBackToSettings) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back to Settings"
+                            )
+                        }
+                    }
                     Icon(
                         Icons.Rounded.Equalizer,
                         contentDescription = null,
@@ -86,28 +85,44 @@ fun EqualizerSheet(
                         fontWeight = FontWeight.Bold
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = {
-                        onUpdateEq(
-                            safe.copy(
-                                presetName = EqPreset.FLAT.label,
-                                bandsDb = EqPreset.FLAT.bandsDb,
-                                bassBoostPercent = 0,
-                                preampDb = 0
-                            )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (safe.enabled) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant
+                        }
+                    ) {
+                        Text(
+                            text = if (safe.enabled) "ON" else "OFF",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (safe.enabled) {
+                                MaterialTheme.colorScheme.onPrimaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
-                    }) {
-                        Text("Reset")
                     }
                     Switch(
                         checked = safe.enabled,
-                        onCheckedChange = { enabled -> onUpdateEq(safe.copy(enabled = enabled)) }
+                        onCheckedChange = { enabled ->
+                            onUpdateEq(safe.copy(enabled = enabled))
+                        }
                     )
                 }
             }
 
             // Presets
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.alpha(if (safe.enabled) 1f else 0.45f)
+            ) {
                 EqPreset.entries.forEach { preset ->
                     FilterChip(
                         selected = safe.presetName == preset.label,
@@ -130,40 +145,45 @@ fun EqualizerSheet(
             HorizontalDivider()
 
             // 5 frequency bands
-            EqConstants.BAND_LABELS.forEachIndexed { idx, label ->
-                val valueDb = safe.bandsDb[idx]
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.width(64.dp)
-                    )
-                    Slider(
-                        value = valueDb.toFloat(),
-                        onValueChange = { raw ->
-                            val nextDb = raw.roundToInt().coerceIn(-12, 12)
-                            val updatedBands = safe.bandsDb.toMutableList().apply { this[idx] = nextDb }
-                            onUpdateEq(
-                                safe.copy(
-                                    enabled = true,
-                                    presetName = "Custom",
-                                    bandsDb = updatedBands
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.alpha(if (safe.enabled) 1f else 0.45f)
+            ) {
+                EqConstants.BAND_LABELS.forEachIndexed { idx, label ->
+                    val valueDb = safe.bandsDb[idx]
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.width(64.dp)
+                        )
+                        Slider(
+                            value = valueDb.toFloat(),
+                            onValueChange = { raw ->
+                                val nextDb = raw.roundToInt().coerceIn(-12, 12)
+                                val updatedBands = safe.bandsDb.toMutableList().apply { this[idx] = nextDb }
+                                onUpdateEq(
+                                    safe.copy(
+                                        enabled = true,
+                                        presetName = "Custom",
+                                        bandsDb = updatedBands
+                                    )
                                 )
-                            )
-                        },
-                        valueRange = -12f..12f,
-                        enabled = safe.enabled,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = if (valueDb > 0) "+${valueDb} dB" else "$valueDb dB",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.width(56.dp)
-                    )
+                            },
+                            valueRange = -12f..12f,
+                            enabled = safe.enabled,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = if (valueDb > 0) "+${valueDb} dB" else "$valueDb dB",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.width(56.dp)
+                        )
+                    }
                 }
             }
 
@@ -171,7 +191,9 @@ fun EqualizerSheet(
 
             // Bass Boost
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .alpha(if (safe.enabled) 1f else 0.45f),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Bass Boost", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(90.dp))
@@ -194,7 +216,9 @@ fun EqualizerSheet(
 
             // Preamp / Loudness
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .alpha(if (safe.enabled) 1f else 0.45f),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Loudness", style = MaterialTheme.typography.labelLarge, modifier = Modifier.width(90.dp))
@@ -214,22 +238,6 @@ fun EqualizerSheet(
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.width(48.dp)
                 )
-            }
-
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = "Applies directly to offline Phone Videos and YouTube / standard web videos. Netflix and Prime Video use protected audio — use System / Dolby Atmos below to tune those.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            OutlinedButton(
-                onClick = ::openSystemAudioPanel,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("Open System / Dolby Atmos Audio")
             }
         }
     }

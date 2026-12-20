@@ -3,5 +3,6 @@
     <item name="webview_drm_script_tag" type="id" />
     <item name="webview_auto_fs_script_tag" type="id" />
     <item name="webview_eq_script_tag" type="id" />
+    <item name="webview_page_scale_script_tag" type="id" />
     <item name="webview_original_ua_tag" type="id" />
 </resources>
